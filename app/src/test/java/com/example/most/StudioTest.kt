@@ -158,6 +158,31 @@ class StudioTest {
         assertEquals(4, GNIAZDA_KAMER.size)
     }
 
+    @Test fun czytaRozmoweZOrbem() {
+        val s = stan(
+            """
+            {"katedraSlucha":true,"stan":{"live":false,
+             "orb":{"pytanie":"Jestes....","odpowiedz":"Jestem AI Orbem.","pracuje":false,"mozg":"CLOUD"}},
+             "ffmpeg":true}
+            """.trimIndent(),
+        )
+        val orb = s.obraz!!.orb!!
+        assertEquals("Jestem AI Orbem.", orb.odpowiedz)
+        assertEquals("CLOUD", orb.mozg)
+        assertFalse(orb.pracuje)
+    }
+
+    @Test fun starszaKartaHubaNieMaRozmowyZOrbem() {
+        // null to NIE "ORB milczy", tylko "ta karta jeszcze tego nie melduje".
+        val s = stan("""{"katedraSlucha":true,"stan":{"live":false},"ffmpeg":true}""")
+        assertNull(s.obraz!!.orb)
+    }
+
+    @Test fun mozgOrbaJedzieJakoSlowoZZamknietejListy() {
+        assertEquals("""{"polecenie":"orb-mozg","wartosc":"CLOUD"}""", PolecenieStudia.OrbMozg("CLOUD").doJson())
+        assertEquals("""{"polecenie":"orb-mozg","wartosc":"LOCAL"}""", PolecenieStudia.OrbMozg("LOCAL").doJson())
+    }
+
     @Test fun adresGosciaIdzieNaStroneMostuZKodemPokoju() {
         assertEquals("https://x.trycloudflare.com/gosc/?pokoj=K7M2QP", adresGoscia("https://x.trycloudflare.com/", "K7M2QP"))
         assertEquals(

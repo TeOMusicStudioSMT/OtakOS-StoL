@@ -77,6 +77,28 @@ data class GniazdoKamery(val gniazdo: String, val urzadzenie: String, val czynne
     }
 }
 
+/**
+ * Rozmowa z Gościem ORBA. Pytanie z telefonu szło do Katedry, a odpowiedź
+ * zostawała na jej ekranie — telefon nie dostawał NIC i wyglądało to na brak
+ * połączenia (Suweren 2026-11-28: „nie ma połączenia z orbem"). Teraz wraca.
+ */
+data class RozmowaOrba(
+    val pytanie: String,
+    val odpowiedz: String,
+    val pracuje: Boolean,
+    /** LOCAL = model w Katedrze, CLOUD = Gemini kluczem mostu. Klucz zostaje w moście. */
+    val mozg: String,
+) {
+    companion object {
+        fun zJson(m: Map<String, Any?>) = RozmowaOrba(
+            pytanie = m.napis("pytanie").orEmpty(),
+            odpowiedz = m.napis("odpowiedz").orEmpty(),
+            pracuje = m.logika("pracuje") ?: false,
+            mozg = m.napis("mozg") ?: "LOCAL",
+        )
+    }
+}
+
 /** To, co REALNIE dzieje się w studiu — meldunek z przeglądarki Katedry. */
 data class ObrazStudia(
     val live: Boolean,
@@ -92,6 +114,8 @@ data class ObrazStudia(
     /** Kamery widziane przez Katedrę. Pusto = starszy Hub albo brak zgody na kamerę. */
     val urzadzenia: List<UrzadzenieKamery> = emptyList(),
     val gniazda: List<GniazdoKamery> = emptyList(),
+    /** null = starsza karta Huba, która jeszcze nie melduje rozmowy z ORBEM. */
+    val orb: RozmowaOrba? = null,
 ) {
     /**
      * Czy karta Huba chodzi na kodzie, który w ogóle ZNA gniazda kamer.
@@ -128,6 +152,7 @@ data class ObrazStudia(
             komunikat = m.napis("komunikat").orEmpty(),
             urzadzenia = m.lista("urzadzenia").mapNotNull { (it as? Map<String, Any?>)?.let(UrzadzenieKamery::zJson) },
             gniazda = m.lista("gniazda").mapNotNull { (it as? Map<String, Any?>)?.let(GniazdoKamery::zJson) },
+            orb = m.obiekt("orb")?.let(RozmowaOrba::zJson),
         )
     }
 }
@@ -201,6 +226,9 @@ sealed class PolecenieStudia(val nazwa: String) {
      */
     data class Kamera(val gniazdo: String, val urzadzenie: String) : PolecenieStudia("kamera")
 
+    /** Czym ma myśleć ORB: LOCAL (model Katedry) albo CLOUD (Gemini z klucza mostu). */
+    data class OrbMozg(val wartosc: String) : PolecenieStudia("orb-mozg")
+
     fun doJson(): String = when (this) {
         is StartNagranie -> buildString {
             append("""{"polecenie":${jsonNapis(nazwa)},"mp4":$mp4""")
@@ -213,6 +241,7 @@ sealed class PolecenieStudia(val nazwa: String) {
         is Mikrofon -> """{"polecenie":${jsonNapis(nazwa)},"wartosc":${jsonNapis(if (wlaczony) "wlacz" else "wylacz")}}"""
         is Orb -> """{"polecenie":${jsonNapis(nazwa)},"tekst":${jsonNapis(tekst)}}"""
         is Kamera -> """{"polecenie":${jsonNapis(nazwa)},"gniazdo":${jsonNapis(gniazdo)},"urzadzenie":${jsonNapis(urzadzenie)}}"""
+        is OrbMozg -> """{"polecenie":${jsonNapis(nazwa)},"wartosc":${jsonNapis(wartosc)}}"""
         else -> """{"polecenie":${jsonNapis(nazwa)}}"""
     }
 }

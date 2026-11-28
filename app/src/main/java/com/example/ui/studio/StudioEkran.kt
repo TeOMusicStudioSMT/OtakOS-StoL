@@ -253,6 +253,39 @@ fun StudioEkran(
             enabled = steruje && pytanie.isNotBlank(),
         ) { Text(tl("🔮 Zapytaj ORBA")) }
 
+        // ── Czym myśli ORB i co odpowiedział ─────────────────────────────────
+        // Suweren (2026-11-28): „nie ma połączenia z orbem… a o to w tym chodzi,
+        // by też z nim rozmawiać". Pytanie szło, odpowiedź zostawała w Katedrze.
+        val orb = obraz?.orb
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tl("Myśli:"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            listOf("LOCAL" to tl("🏠 Katedra"), "CLOUD" to tl("☁️ Gemini")).forEach { (id, etykieta) ->
+                FilterChip(
+                    selected = orb?.mozg == id,
+                    onClick = { onPolecenie(PolecenieStudia.OrbMozg(id)) },
+                    enabled = steruje,
+                    label = { Text(etykieta, fontSize = 12.sp) },
+                )
+            }
+        }
+        when {
+            orb == null && obraz != null ->
+                Text(
+                    tl("Karta Huba jeszcze nie melduje rozmowy z ORBEM — odśwież ją na maszynie Katedry."),
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            orb?.pracuje == true ->
+                // Model lokalny myśli po kilkanaście sekund — cisza bez tej linii
+                // wygląda jak zawieszenie, a to normalna praca.
+                Text(tl("🔮 ORB myśli…"), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+            orb != null && orb.odpowiedz.isNotBlank() -> {
+                if (orb.pytanie.isNotBlank()) {
+                    Text(tl("Pytanie:") + " " + orb.pytanie, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(orb.odpowiedz, fontSize = 13.sp)
+            }
+        }
+
         // ── Telefon jako kamera ──────────────────────────────────────────────
         Text(tl("📱 Ten telefon jako kamera"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         Text(
@@ -332,6 +365,12 @@ fun KameraGoscia(adres: String, onWroc: () -> Unit, modifier: Modifier = Modifie
                 factory = { ctx ->
                     WebView(ctx).apply {
                         isNestedScrollingEnabled = false
+                        // ⚠️ EKRAN NIE MOŻE ZGASNĄĆ. Android usypia stronę razem z ekranem,
+                        // a wtedy ścieżka kamery WebRTC zamiera i studio traci obraz
+                        // (Suweren 2026-11-28: „rozłącza się… jak się włączy wygaszacz ekranu").
+                        // Obrót telefonu załatwia `configChanges` w manifeście — bez tego Android
+                        // przebudowywał Aktywność, a z nią CAŁY ten WebView razem z połączeniem.
+                        keepScreenOn = true
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
