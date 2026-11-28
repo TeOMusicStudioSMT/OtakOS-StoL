@@ -87,6 +87,62 @@ class StudioTest {
         assertEquals("""powiedz "tak" i \ koniec""", m["tekst"])
     }
 
+    @Test fun czytaKameryKatedryZMeldunku() {
+        val s = stan(
+            """
+            {"katedraSlucha":true,"sluchaczy":1,
+             "stan":{"live":false,"kamery":["CAM_4_WEBBY"],
+                     "urzadzenia":[{"id":"abc123","nazwa":"Pixel 9 (Windows Virtual Camera)"},
+                                   {"id":"def456","nazwa":"USB2.0 HD UVC WebCam"}],
+                     "gniazda":[{"gniazdo":"CAM_1_SONY_4K","urzadzenie":"abc123","czynne":false},
+                                {"gniazdo":"CAM_4_WEBBY","urzadzenie":"","czynne":true}]},
+             "kanaly":[],"ffmpeg":true}
+            """.trimIndent(),
+        )
+        val o = s.obraz!!
+        assertEquals(2, o.urzadzenia.size)
+        assertEquals("Pixel 9 (Windows Virtual Camera)", o.nazwaWGniezdzie("CAM_1_SONY_4K"))
+        // Puste urządzenie to prawidłowy wybór, nie brak danych.
+        assertEquals("— domyślne urządzenie —", o.nazwaWGniezdzie("CAM_4_WEBBY"))
+        assertEquals("abc123", o.wGniezdzie("CAM_1_SONY_4K"))
+    }
+
+    @Test fun nieznaneIdNieUdajeNazwyKamery() {
+        val s = stan(
+            """
+            {"katedraSlucha":true,"stan":{"live":false,"urzadzenia":[],
+             "gniazda":[{"gniazdo":"CAM_2_PHONE_A","urzadzenie":"duch","czynne":false}]},"ffmpeg":true}
+            """.trimIndent(),
+        )
+        // Kamera odpięta po meldunku: NIE zmyślamy nazwy, mówimy wprost.
+        assertEquals("urządzenie spoza listy", s.obraz!!.nazwaWGniezdzie("CAM_2_PHONE_A"))
+    }
+
+    @Test fun starszyHubBezListyKamerNieWywracaEkranu() {
+        val s = stan("""{"katedraSlucha":true,"stan":{"live":true},"kanaly":[],"ffmpeg":true}""")
+        assertTrue(s.obraz!!.urzadzenia.isEmpty())
+        assertTrue(s.obraz!!.gniazda.isEmpty())
+        assertEquals("— domyślne urządzenie —", s.obraz!!.nazwaWGniezdzie("CAM_1_SONY_4K"))
+    }
+
+    @Test fun polecenieKameryNiesieGniazdoIUrzadzenieZawsze() {
+        assertEquals(
+            """{"polecenie":"kamera","gniazdo":"CAM_1_SONY_4K","urzadzenie":"abc123"}""",
+            PolecenieStudia.Kamera("CAM_1_SONY_4K", "abc123").doJson(),
+        )
+        // Puste pole MUSI pojechać — to znaczy „wróć do domyślnego urządzenia".
+        assertEquals(
+            """{"polecenie":"kamera","gniazdo":"CAM_4_WEBBY","urzadzenie":""}""",
+            PolecenieStudia.Kamera("CAM_4_WEBBY", "").doJson(),
+        )
+    }
+
+    @Test fun gniazdaKamerNieZawierajaOrba() {
+        // ORB to rysunek na kanwie, nie urządzenie — nie da się w niego nic wsadzić.
+        assertFalse(GNIAZDA_KAMER.any { it.first == "ORB" })
+        assertEquals(4, GNIAZDA_KAMER.size)
+    }
+
     @Test fun adresGosciaIdzieNaStroneMostuZKodemPokoju() {
         assertEquals("https://x.trycloudflare.com/gosc/?pokoj=K7M2QP", adresGoscia("https://x.trycloudflare.com/", "K7M2QP"))
         assertEquals(

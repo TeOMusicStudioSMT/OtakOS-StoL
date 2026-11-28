@@ -49,6 +49,34 @@ data class KanalStudia(
     }
 }
 
+/**
+ * Kamera, którą widzi przeglądarka Katedry (webcam, grabber HDMI, kamera
+ * wirtualna Imaging Edge czy telefonu). Telefon NIE MA jak ich zobaczyć sam —
+ * ta lista przychodzi w meldunku z Huba i tylko stamtąd.
+ */
+data class UrzadzenieKamery(val id: String, val nazwa: String) {
+    companion object {
+        fun zJson(m: Map<String, Any?>): UrzadzenieKamery? {
+            val id = m.napis("id") ?: return null
+            return UrzadzenieKamery(id = id, nazwa = m.napis("nazwa")?.takeIf { it.isNotBlank() } ?: id)
+        }
+    }
+}
+
+/** Co siedzi w gnieździe CAM_1..CAM_4 i czy to gniazdo w ogóle gra. */
+data class GniazdoKamery(val gniazdo: String, val urzadzenie: String, val czynne: Boolean) {
+    companion object {
+        fun zJson(m: Map<String, Any?>): GniazdoKamery? {
+            val g = m.napis("gniazdo") ?: return null
+            return GniazdoKamery(
+                gniazdo = g,
+                urzadzenie = m.napis("urzadzenie").orEmpty(),
+                czynne = m.logika("czynne") ?: false,
+            )
+        }
+    }
+}
+
 /** To, co REALNIE dzieje się w studiu — meldunek z przeglądarki Katedry. */
 data class ObrazStudia(
     val live: Boolean,
@@ -61,7 +89,20 @@ data class ObrazStudia(
     val kamery: List<String>,
     val kanaly: List<String>,
     val komunikat: String,
+    /** Kamery widziane przez Katedrę. Pusto = starszy Hub albo brak zgody na kamerę. */
+    val urzadzenia: List<UrzadzenieKamery> = emptyList(),
+    val gniazda: List<GniazdoKamery> = emptyList(),
 ) {
+    /** Co siedzi w tym gnieździe — pusty napis znaczy „domyślne urządzenie". */
+    fun wGniezdzie(gniazdo: String): String = gniazda.firstOrNull { it.gniazdo == gniazdo }?.urzadzenie.orEmpty()
+
+    /** Nazwa do pokazania przy gnieździe; nieznane id nie udaje nazwy. */
+    fun nazwaWGniezdzie(gniazdo: String): String {
+        val id = wGniezdzie(gniazdo)
+        if (id.isBlank()) return "— domyślne urządzenie —"
+        return urzadzenia.firstOrNull { it.id == id }?.nazwa ?: "urządzenie spoza listy"
+    }
+
     companion object {
         @Suppress("UNCHECKED_CAST")
         fun zJson(m: Map<String, Any?>) = ObrazStudia(
@@ -75,6 +116,8 @@ data class ObrazStudia(
             kamery = m.lista("kamery").mapNotNull { it as? String },
             kanaly = m.lista("kanaly").mapNotNull { it as? String },
             komunikat = m.napis("komunikat").orEmpty(),
+            urzadzenia = m.lista("urzadzenia").mapNotNull { (it as? Map<String, Any?>)?.let(UrzadzenieKamery::zJson) },
+            gniazda = m.lista("gniazda").mapNotNull { (it as? Map<String, Any?>)?.let(GniazdoKamery::zJson) },
         )
     }
 }
@@ -141,6 +184,13 @@ sealed class PolecenieStudia(val nazwa: String) {
     data class Mikrofon(val wlaczony: Boolean) : PolecenieStudia("mikrofon")
     data class Orb(val tekst: String) : PolecenieStudia("orb")
 
+    /**
+     * Wsadza urządzenie w gniazdo kamery przy maszynie Katedry.
+     * Puste `urzadzenie` = „wróć do domyślnego" i jest prawidłowym wyborem,
+     * dlatego pole leci ZAWSZE, także puste.
+     */
+    data class Kamera(val gniazdo: String, val urzadzenie: String) : PolecenieStudia("kamera")
+
     fun doJson(): String = when (this) {
         is StartNagranie -> buildString {
             append("""{"polecenie":${jsonNapis(nazwa)},"mp4":$mp4""")
@@ -152,6 +202,7 @@ sealed class PolecenieStudia(val nazwa: String) {
         is Rezyser -> """{"polecenie":${jsonNapis(nazwa)},"wartosc":${jsonNapis(wartosc)}}"""
         is Mikrofon -> """{"polecenie":${jsonNapis(nazwa)},"wartosc":${jsonNapis(if (wlaczony) "wlacz" else "wylacz")}}"""
         is Orb -> """{"polecenie":${jsonNapis(nazwa)},"tekst":${jsonNapis(tekst)}}"""
+        is Kamera -> """{"polecenie":${jsonNapis(nazwa)},"gniazdo":${jsonNapis(gniazdo)},"urzadzenie":${jsonNapis(urzadzenie)}}"""
         else -> """{"polecenie":${jsonNapis(nazwa)}}"""
     }
 }
@@ -165,6 +216,9 @@ val ZRODLA_STUDIA = listOf(
     "CAM_4_WEBBY" to "CAM 4",
     "ORB" to "ORB",
 )
+
+/** Gniazda, w które da się wsadzić urządzenie. ORB go nie ma — to nie kamera. */
+val GNIAZDA_KAMER = ZRODLA_STUDIA.filter { it.first != "ORB" }
 
 /**
  * Adres strony gościa (telefon jako kamera): `<most>/gosc/?pokoj=KOD`.

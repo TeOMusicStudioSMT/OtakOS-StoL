@@ -10,6 +10,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.most.GNIAZDA_KAMER
 import com.example.most.PolecenieStudia
 import com.example.most.SCENY_STUDIA
 import com.example.most.StanStudia
@@ -165,6 +169,56 @@ fun StudioEkran(
         }
         if (obraz != null && obraz.kamery.isEmpty()) {
             Text(tl("Żadna kamera nie jest włączona w Katedrze."), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // ── Kamery w gniazdach ───────────────────────────────────────────────
+        // Suweren (2026-11-28): „chodzi bym umiał te wszystkie aparaty obsługiwać
+        // poprzez Stół". Telefon nie widzi USB ani kamer wirtualnych maszyny
+        // Katedry — listę przysyła Hub w meldunku, a wybór wraca poleceniem
+        // `kamera`. Obraz z aparatu NIE przechodzi przez telefon ani przez tunel.
+        Text(tl("🎛️ Kamery w gniazdach"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        val urzadzenia = obraz?.urzadzenia.orEmpty()
+        if (obraz != null && urzadzenia.isEmpty()) {
+            Text(
+                tl("Katedra nie przysłała listy kamer — odśwież za chwilę albo sprawdź, czy Hub ma zgodę na kamerę."),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        var otwarteGniazdo by rememberSaveable { mutableStateOf<String?>(null) }
+        GNIAZDA_KAMER.forEach { (gniazdo, etykieta) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val gra = obraz?.kamery?.contains(gniazdo) == true
+                Text(
+                    if (gra) "● $etykieta" else "○ $etykieta",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (gra) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box {
+                    TextButton(
+                        onClick = { otwarteGniazdo = gniazdo },
+                        enabled = steruje && urzadzenia.isNotEmpty(),
+                    ) { Text(obraz?.nazwaWGniezdzie(gniazdo) ?: tl("—"), fontSize = 12.sp) }
+                    DropdownMenu(expanded = otwarteGniazdo == gniazdo, onDismissRequest = { otwarteGniazdo = null }) {
+                        DropdownMenuItem(
+                            text = { Text(tl("— domyślne urządzenie —")) },
+                            onClick = {
+                                onPolecenie(PolecenieStudia.Kamera(gniazdo, ""))
+                                otwarteGniazdo = null
+                            },
+                        )
+                        urzadzenia.forEach { u ->
+                            DropdownMenuItem(
+                                text = { Text(u.nazwa) },
+                                onClick = {
+                                    onPolecenie(PolecenieStudia.Kamera(gniazdo, u.id))
+                                    otwarteGniazdo = null
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // ── Reżyser i mikrofon ───────────────────────────────────────────────
