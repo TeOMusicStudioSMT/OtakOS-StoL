@@ -227,6 +227,37 @@ fun StudioEkran(
             }
         }
 
+        // ── Mikrofon na antenie ──────────────────────────────────────────────
+        // Suweren (2026-11-28): „by miec opcje wyboru jaki mikrofon ma działac…
+        // bo jak wszystkie zaczną, to będziemy mieć pogłos i sprzężenie".
+        // Na magistrali stoi JEDEN — ten wybrany tutaj.
+        Text(tl("🎤 Mikrofon na antenie"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        val mikrofony = obraz?.mikrofony.orEmpty()
+        var otwartyMikrofon by rememberSaveable { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { otwartyMikrofon = true }, enabled = steruje && mikrofony.isNotEmpty()) {
+                Text(obraz?.nazwaMikrofonu() ?: tl("—"), fontSize = 12.sp)
+            }
+            DropdownMenu(expanded = otwartyMikrofon, onDismissRequest = { otwartyMikrofon = false }) {
+                DropdownMenuItem(
+                    text = { Text(tl("— dźwięk z gniazda kamery —")) },
+                    onClick = { onPolecenie(PolecenieStudia.MikrofonUrzadzenie("")); otwartyMikrofon = false },
+                )
+                mikrofony.forEach { m ->
+                    DropdownMenuItem(
+                        text = { Text(m.nazwa) },
+                        onClick = { onPolecenie(PolecenieStudia.MikrofonUrzadzenie(m.id)); otwartyMikrofon = false },
+                    )
+                }
+            }
+        }
+        if (obraz != null && mikrofony.isEmpty()) {
+            Text(
+                tl("Katedra nie przysłała listy mikrofonów — odśwież kartę Huba na maszynie."),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         // ── Reżyser i mikrofon ───────────────────────────────────────────────
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val auto = obraz?.rezyser != "MANUAL"

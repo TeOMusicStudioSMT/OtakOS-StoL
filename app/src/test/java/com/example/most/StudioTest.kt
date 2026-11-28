@@ -183,6 +183,43 @@ class StudioTest {
         assertEquals("""{"polecenie":"orb-mozg","wartosc":"LOCAL"}""", PolecenieStudia.OrbMozg("LOCAL").doJson())
     }
 
+    @Test fun czytaMikrofonyKatedry() {
+        val s = stan(
+            """
+            {"katedraSlucha":true,"stan":{"live":false,
+             "mikrofony":[{"id":"m1","nazwa":"RODE Wireless GO"},{"id":"m2","nazwa":"Mikrofon laptopa"}],
+             "mikrofonUrzadzenie":"m1"},
+             "ffmpeg":true}
+            """.trimIndent(),
+        )
+        assertEquals(2, s.obraz!!.mikrofony.size)
+        assertEquals("RODE Wireless GO", s.obraz!!.nazwaMikrofonu())
+    }
+
+    @Test fun pustyMikrofonZnaczyDzwiekZGniazdaKamery() {
+        val s = stan("""{"katedraSlucha":true,"stan":{"live":false,"mikrofony":[]},"ffmpeg":true}""")
+        assertEquals("— dźwięk z gniazda kamery —", s.obraz!!.nazwaMikrofonu())
+    }
+
+    @Test fun odpietyMikrofonNieUdajeNazwy() {
+        val s = stan(
+            """{"katedraSlucha":true,"stan":{"live":false,"mikrofony":[],"mikrofonUrzadzenie":"duch"},"ffmpeg":true}""",
+        )
+        assertEquals("mikrofon spoza listy", s.obraz!!.nazwaMikrofonu())
+    }
+
+    @Test fun polecenieMikrofonuNiesieUrzadzenieZawsze() {
+        assertEquals(
+            """{"polecenie":"mikrofon-urzadzenie","urzadzenie":"m1"}""",
+            PolecenieStudia.MikrofonUrzadzenie("m1").doJson(),
+        )
+        // Puste = „wróć do dźwięku z kamery" — prawidłowy wybór, musi pojechać.
+        assertEquals(
+            """{"polecenie":"mikrofon-urzadzenie","urzadzenie":""}""",
+            PolecenieStudia.MikrofonUrzadzenie("").doJson(),
+        )
+    }
+
     @Test fun adresGosciaIdzieNaStroneMostuZKodemPokoju() {
         assertEquals("https://x.trycloudflare.com/gosc/?pokoj=K7M2QP", adresGoscia("https://x.trycloudflare.com/", "K7M2QP"))
         assertEquals(

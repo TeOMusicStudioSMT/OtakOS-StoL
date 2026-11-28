@@ -113,6 +113,13 @@ data class ObrazStudia(
     val komunikat: String,
     /** Kamery widziane przez Katedrę. Pusto = starszy Hub albo brak zgody na kamerę. */
     val urzadzenia: List<UrzadzenieKamery> = emptyList(),
+    /**
+     * Mikrofony widziane przez Katedrę. Na antenę idzie ZAWSZE jeden —
+     * dwa naraz to pogłos i sprzężenie (Suweren 2026-11-28).
+     */
+    val mikrofony: List<UrzadzenieKamery> = emptyList(),
+    /** Pusty napis = dźwięk doczepiony do gniazda kamery (zachowanie sprzed wyboru). */
+    val mikrofonUrzadzenie: String = "",
     val gniazda: List<GniazdoKamery> = emptyList(),
     /** null = starsza karta Huba, która jeszcze nie melduje rozmowy z ORBEM. */
     val orb: RozmowaOrba? = null,
@@ -126,6 +133,12 @@ data class ObrazStudia(
      * „odśwież kartę" czy „sprawdź zgodę na kamerę" — dwie różne roboty.
      */
     val hubZnaGniazda: Boolean get() = gniazda.isNotEmpty()
+
+    /** Nazwa mikrofonu na antenie; nieznane id NIE udaje nazwy. */
+    fun nazwaMikrofonu(): String = when {
+        mikrofonUrzadzenie.isBlank() -> "— dźwięk z gniazda kamery —"
+        else -> mikrofony.firstOrNull { it.id == mikrofonUrzadzenie }?.nazwa ?: "mikrofon spoza listy"
+    }
 
     /** Co siedzi w tym gnieździe — pusty napis znaczy „domyślne urządzenie". */
     fun wGniezdzie(gniazdo: String): String = gniazda.firstOrNull { it.gniazdo == gniazdo }?.urzadzenie.orEmpty()
@@ -151,6 +164,8 @@ data class ObrazStudia(
             kanaly = m.lista("kanaly").mapNotNull { it as? String },
             komunikat = m.napis("komunikat").orEmpty(),
             urzadzenia = m.lista("urzadzenia").mapNotNull { (it as? Map<String, Any?>)?.let(UrzadzenieKamery::zJson) },
+            mikrofony = m.lista("mikrofony").mapNotNull { (it as? Map<String, Any?>)?.let(UrzadzenieKamery::zJson) },
+            mikrofonUrzadzenie = m.napis("mikrofonUrzadzenie").orEmpty(),
             gniazda = m.lista("gniazda").mapNotNull { (it as? Map<String, Any?>)?.let(GniazdoKamery::zJson) },
             orb = m.obiekt("orb")?.let(RozmowaOrba::zJson),
         )
@@ -229,6 +244,9 @@ sealed class PolecenieStudia(val nazwa: String) {
     /** Czym ma myśleć ORB: LOCAL (model Katedry) albo CLOUD (Gemini z klucza mostu). */
     data class OrbMozg(val wartosc: String) : PolecenieStudia("orb-mozg")
 
+    /** Który mikrofon idzie na antenę. Puste = dźwięk z gniazda kamery. */
+    data class MikrofonUrzadzenie(val urzadzenie: String) : PolecenieStudia("mikrofon-urzadzenie")
+
     fun doJson(): String = when (this) {
         is StartNagranie -> buildString {
             append("""{"polecenie":${jsonNapis(nazwa)},"mp4":$mp4""")
@@ -242,6 +260,7 @@ sealed class PolecenieStudia(val nazwa: String) {
         is Orb -> """{"polecenie":${jsonNapis(nazwa)},"tekst":${jsonNapis(tekst)}}"""
         is Kamera -> """{"polecenie":${jsonNapis(nazwa)},"gniazdo":${jsonNapis(gniazdo)},"urzadzenie":${jsonNapis(urzadzenie)}}"""
         is OrbMozg -> """{"polecenie":${jsonNapis(nazwa)},"wartosc":${jsonNapis(wartosc)}}"""
+        is MikrofonUrzadzenie -> """{"polecenie":${jsonNapis(nazwa)},"urzadzenie":${jsonNapis(urzadzenie)}}"""
         else -> """{"polecenie":${jsonNapis(nazwa)}}"""
     }
 }
