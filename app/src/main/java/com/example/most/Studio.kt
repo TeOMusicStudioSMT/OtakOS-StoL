@@ -93,6 +93,16 @@ data class ObrazStudia(
     val urzadzenia: List<UrzadzenieKamery> = emptyList(),
     val gniazda: List<GniazdoKamery> = emptyList(),
 ) {
+    /**
+     * Czy karta Huba chodzi na kodzie, który w ogóle ZNA gniazda kamer.
+     *
+     * Nowy Hub melduje `gniazda` ZAWSZE — wszystkie cztery, choćby puste.
+     * Pusta lista znaczy więc nie „nic nie wpięto", tylko „ta karta jest
+     * sprzed tej funkcji". To rozróżnienie decyduje, co powiedzieć Suwerenowi:
+     * „odśwież kartę" czy „sprawdź zgodę na kamerę" — dwie różne roboty.
+     */
+    val hubZnaGniazda: Boolean get() = gniazda.isNotEmpty()
+
     /** Co siedzi w tym gnieździe — pusty napis znaczy „domyślne urządzenie". */
     fun wGniezdzie(gniazdo: String): String = gniazda.firstOrNull { it.gniazdo == gniazdo }?.urzadzenie.orEmpty()
 

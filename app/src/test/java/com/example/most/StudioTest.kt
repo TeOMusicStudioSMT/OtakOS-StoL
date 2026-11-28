@@ -125,6 +125,21 @@ class StudioTest {
         assertEquals("— domyślne urządzenie —", s.obraz!!.nazwaWGniezdzie("CAM_1_SONY_4K"))
     }
 
+    @Test fun pustaListaGniazdZnaczyStaraKarteHuba() {
+        // Nowy Hub melduje gniazda ZAWSZE — brak listy to nie "nic nie wpięto",
+        // tylko "ta karta jest sprzed tej funkcji". Ekran mówi wtedy co innego.
+        val stary = stan("""{"katedraSlucha":true,"stan":{"live":false},"ffmpeg":true}""")
+        assertFalse(stary.obraz!!.hubZnaGniazda)
+
+        val nowy = stan(
+            """
+            {"katedraSlucha":true,"stan":{"live":false,"urzadzenia":[],
+             "gniazda":[{"gniazdo":"CAM_1_SONY_4K","urzadzenie":"","czynne":false}]},"ffmpeg":true}
+            """.trimIndent(),
+        )
+        assertTrue(nowy.obraz!!.hubZnaGniazda)
+    }
+
     @Test fun polecenieKameryNiesieGniazdoIUrzadzenieZawsze() {
         assertEquals(
             """{"polecenie":"kamera","gniazdo":"CAM_1_SONY_4K","urzadzenie":"abc123"}""",

@@ -180,7 +180,13 @@ fun StudioEkran(
         val urzadzenia = obraz?.urzadzenia.orEmpty()
         if (obraz != null && urzadzenia.isEmpty()) {
             Text(
-                tl("Katedra nie przysłała listy kamer — odśwież za chwilę albo sprawdź, czy Hub ma zgodę na kamerę."),
+                if (obraz.hubZnaGniazda) {
+                    tl("Katedra nie widzi żadnej kamery — sprawdź, czy Hub ma zgodę na kamerę.")
+                } else {
+                    // Najczęstszy przypadek po aktualizacji: karta Huba wisi otwarta
+                    // na starym kodzie. Mówimy DOKŁADNIE, co zrobić.
+                    tl("Karta Huba chodzi na starszym kodzie — odśwież ją na maszynie Katedry (Ctrl+Shift+R).")
+                },
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
