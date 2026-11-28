@@ -6,6 +6,18 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 📯 Wieści z Katedry (ktoś wszedł na teo.center, poranny brief…) jako powiadomienia — Android 13+ pyta Suwerena. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      📷 Telefon jako kamera studia (Wideopodcast 1/1, ui/studio/StudioEkran.kt).
+      Obraz NIE idzie do chmury ani przez Kwantowy Tunel: strona gościa Katedry
+      łączy się po WebRTC wprost z maszyną w tej samej sieci (tunelem leci sam
+      uścisk dłoni). Apka pyta o te zgody dopiero przy wejściu do kamery,
+      a WebView oddaje je WYŁĄCZNIE stronie z mostu Suwerena.
+      Kamera jest opcjonalna — StoL bez niej działa jak dotąd (sam pilot).
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:allowBackup="true"

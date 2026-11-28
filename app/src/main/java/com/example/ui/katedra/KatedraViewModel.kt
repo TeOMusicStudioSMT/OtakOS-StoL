@@ -9,8 +9,10 @@ import com.example.most.MostKlient
 import com.example.most.NowyProjekt
 import com.example.most.Odnajdywanie
 import com.example.most.ZrodloAdresu
+import com.example.most.PolecenieStudia
 import com.example.most.ProjektStada
 import com.example.most.StanStada
+import com.example.most.StanStudia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,6 +53,12 @@ data class KatedraUiState(
     /** Formularz projektu czeka na odpowiedź mostu. */
     val zakladanie: Boolean = false,
     val bladProjektu: String? = null,
+
+    // ─── 🎛️ Wideopodcast 1/1 ────────────────────────────────────────────────
+    /** Co realnie dzieje się w studiu; null = jeszcze nie pytaliśmy albo most milczy. */
+    val studio: StanStudia? = null,
+    val studioWczytuje: Boolean = false,
+    val studioBlad: String? = null,
 )
 
 class KatedraViewModel(application: Application) : AndroidViewModel(application) {
@@ -275,6 +283,55 @@ class KatedraViewModel(application: Application) : AndroidViewModel(application)
 
     /** Adres Kwantowego Stołu Narad dla WebView (zakładka Agenci) — albo null, gdy telefon nie jest sparowany. */
     fun adresStoluNarad(): String? = store.wczytaj()?.let { com.example.most.adresStoluNarad(it.adres, it.klucz, it.token) }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    //  🎛️ WIDEOPODCAST 1/1 — pilot studia i telefon jako kamera
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    /** Pyta most, co REALNIE leci. Most nie widzi kanwy — oddaje meldunek przeglądarki Katedry. */
+    fun wczytajStudio() {
+        val p = store.wczytaj() ?: return
+        _ui.update { it.copy(studioWczytuje = true, studioBlad = null) }
+        viewModelScope.launch {
+            val w = withContext(Dispatchers.IO) { MostKlient(p.adres, p.klucz).studioStan(p.token) }
+            when (w) {
+                is MostKlient.Wynik.Ok -> _ui.update { it.copy(studioWczytuje = false, studio = w.wartosc, studioBlad = null) }
+                is MostKlient.Wynik.Blad ->
+                    if (w.rozparowany) rozparowanyPrzez(w.opis)
+                    else _ui.update { it.copy(studioWczytuje = false, studioBlad = w.opis) }
+            }
+        }
+    }
+
+    /**
+     * Wysyła polecenie pilota, po czym PYTA MOST O STAN — nie zakłada, że poszło.
+     * Krótka zwłoka, bo przeglądarka musi zdążyć wykonać polecenie i zameldować wynik;
+     * bez niej ekran pokazałby stan sprzed polecenia i wyglądałby na zepsuty.
+     */
+    fun studioPolecenie(polecenie: PolecenieStudia) {
+        val p = store.wczytaj() ?: return
+        _ui.update { it.copy(studioWczytuje = true, studioBlad = null) }
+        viewModelScope.launch {
+            val w = withContext(Dispatchers.IO) { MostKlient(p.adres, p.klucz).studioPolecenie(p.token, polecenie) }
+            if (w is MostKlient.Wynik.Blad) {
+                if (w.rozparowany) { rozparowanyPrzez(w.opis); return@launch }
+                _ui.update { it.copy(studioWczytuje = false, studioBlad = w.opis) }
+            }
+            delay(700)
+            wczytajStudio()
+        }
+    }
+
+    /**
+     * Adres strony gościa (telefon jako kamera) dla kodu pokoju z mostu.
+     * null, gdy telefon nie jest sparowany albo Katedra nie objęła żadnego pokoju —
+     * wtedy ekran mówi to wprost, zamiast otwierać pustą stronę.
+     */
+    fun adresGoscia(): String? {
+        val p = store.wczytaj() ?: return null
+        val pokoj = _ui.value.studio?.pokoj ?: return null
+        return com.example.most.adresGoscia(p.adres, pokoj, Build.MODEL)
+    }
 
     fun rozparuj() {
         zatrzymajObserwacje()

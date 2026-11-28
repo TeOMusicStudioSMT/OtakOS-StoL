@@ -34,12 +34,15 @@ import com.journeyapps.barcodescanner.ScanOptions
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.example.ui.studio.KameraGoscia
+import com.example.ui.studio.StudioEkran
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +79,9 @@ fun KatedraView(viewModel: KatedraViewModel, modifier: Modifier = Modifier) {
     // Sparowany telefon wita klockami (jak Świat w Hubie); „← Lista stada" prowadzi do kart i projektów.
     var swiat by rememberSaveable { mutableStateOf(viewModel.adresSwiata()) }
     var formularz by remember { mutableStateOf(false) }
+    // 🎛️ Pilot Wideopodcastu 1/1 i telefon jako kamera (ui/studio/StudioEkran.kt).
+    var studio by rememberSaveable { mutableStateOf(false) }
+    var kamera by rememberSaveable { mutableStateOf(false) }
     if (formularz) {
         val zamknij = { formularz = false; viewModel.wyczyscBladProjektu() }
         BackHandler(enabled = !ui.zakladanie) { zamknij() }
@@ -89,6 +95,36 @@ fun KatedraView(viewModel: KatedraViewModel, modifier: Modifier = Modifier) {
         )
         return
     }
+    if (studio) {
+        // Pytamy most przy wejściu, a potem co 5 s — stan studia zmienia Suweren przy
+        // maszynie równie często, co telefon, więc ekran nie może zastygnąć na pierwszym
+        // odczycie. Meldunek mostu starzeje się po 25 s, więc 5 s trzyma go świeżym.
+        LaunchedEffect(Unit) {
+            while (true) {
+                viewModel.wczytajStudio()
+                kotlinx.coroutines.delay(5_000)
+            }
+        }
+        BackHandler { if (kamera) kamera = false else studio = false }
+        val adresKamery = viewModel.adresGoscia()
+        if (kamera && adresKamery != null) {
+            KameraGoscia(adresKamery, onWroc = { kamera = false }, modifier = modifier)
+            return
+        }
+        StudioEkran(
+            stan = ui.studio,
+            wczytuje = ui.studioWczytuje,
+            blad = ui.studioBlad,
+            adresGoscia = adresKamery,
+            onPolecenie = { viewModel.studioPolecenie(it) },
+            onOdswiez = { viewModel.wczytajStudio() },
+            onKamera = { kamera = true },
+            onWroc = { studio = false },
+            modifier = modifier,
+        )
+        return
+    }
+
     swiat?.let { adres ->
         BackHandler { swiat = null }
         Column(modifier.fillMaxSize()) {
@@ -144,6 +180,9 @@ fun KatedraView(viewModel: KatedraViewModel, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     OutlinedButton(onClick = { swiat = viewModel.adresSwiata() }) {
                         Text(tl("🧱 Świat klocków"))
+                    }
+                    OutlinedButton(onClick = { studio = true }) {
+                        Text(tl("🎙️ Wideopodcast 1/1"))
                     }
                     OutlinedButton(onClick = { viewModel.znajdzKatedre() }, enabled = !ui.szukam) {
                         Text(if (ui.szukam) tl("🔄 Szukam…") else tl("🔄 Znajdź Katedrę"))

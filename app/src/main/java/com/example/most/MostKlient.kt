@@ -343,6 +343,24 @@ class MostKlient(
         }
     }
 
+    // ─── 🎛️ Wideopodcast 1/1 — pilot studia (most/Studio.kt) ──────────────────
+
+    /**
+     * Co REALNIE dzieje się w studiu (`GET /api/studio/stan`).
+     * Most nie widzi kanwy, więc oddaje meldunek przeglądarki Katedry; bez niej
+     * `katedraSlucha` = false i `obraz` = null — i to też jest prawda, nie błąd.
+     */
+    fun studioStan(token: String): Wynik<StanStudia> =
+        zapytaj("GET", "/api/studio/stan", null, mapOf("X-Stado-Token" to token)) { StanStudia.zJson(it) }
+
+    /**
+     * Polecenie pilota (`POST /api/studio/pilot`). Most zwraca 409, gdy żadna
+     * przeglądarka Katedry nie słucha — wtedy wynikiem jest Blad z tym zdaniem,
+     * bo udawanie, że poszło, byłoby kłamstwem na ekranie telefonu.
+     */
+    fun studioPolecenie(token: String, polecenie: PolecenieStudia): Wynik<Unit> =
+        zapytaj("POST", "/api/studio/pilot", polecenie.doJson(), mapOf("X-Stado-Token" to token)) { }
+
     private fun sciezkaId(id: String) =java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
 
     /**
